@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DSA 2026 | Audience Registration</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+
+    <div class="container" style="max-width: 600px;">
+        <div style="margin-bottom: 20px;">
+            <button onclick="location.href='index.html'" style="background:none; border:none; color:var(--accent); cursor:pointer; font-family:'JetBrains Mono'; font-size:0.8rem; padding: 0;">← EXIT TO HUB</button>
+        </div>
+
+        <div class="glass-panel animate-up" id="regSection">
+            <h2 style="margin-top:0; color: white;">OPERATIVE <span style="color:var(--accent);">REGISTRATION</span></h2>
+            <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 25px;">Input your credentials to sync with the MITEC check-in system and generate your entry pass.</p>
+            
+            <span class="label-tech">Full Name (Per IC/Passport)</span>
+            <input id="name" type="text" placeholder="e.g. Ahmad bin Ali" required>
+            
+            <span class="label-tech">Organization</span>
+            <input id="org" type="text" placeholder="e.g. UPNM, ATM, CDIM" required>
+            
+            <span class="label-tech">Email Address</span>
+            <input id="email" type="email" placeholder="name@domain.com" required>
+            
+            <button class="btn-primary" onclick="handleRegistration()">Generate Access ID</button>
+        </div>
+
+        <div id="idSection" style="display:none;" class="animate-up">
+            <div class="glass-panel" style="text-align: center; border-left: 4px solid var(--accent);">
+                
+                <div style="color: var(--success); font-weight: 800; font-size: 0.8rem; letter-spacing: 2px; margin-bottom: 20px;">IDENTITY TOKEN GRANTED</div>
+                
+                <div style="background: white; padding: 15px; border-radius: 12px; display: inline-block; margin-bottom: 20px;">
+                    <canvas id="qrCanvas"></canvas>
+                </div>
+
+                <div style="text-align: left; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); padding: 20px; border-radius: 12px; margin-bottom: 25px;">
+                    <span class="label-tech">Operative Name</span>
+                    <div id="dspName" style="font-weight: 800; font-size: 1.2rem; color: #fff; margin-bottom: 12px;"></div>
+                    <span class="label-tech">Affiliation</span>
+                    <div id="dspOrg" style="color: #94a3b8; font-weight: 600;"></div>
+                </div>
+
+                <button class="btn-primary" onclick="generateTacticalPDF()" style="background: #1e293b; border: 1px solid var(--accent);">
+                    📥 DOWNLOAD EVENT ENTRY PASS (PDF)
+                </button>
+                
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. Handle the Registration Process
+        function handleRegistration() {
+            const name = document.getElementById('name').value;
+            const org = document.getElementById('org').value;
+            const email = document.getElementById('email').value;
+
+            if(!name || !email || !org) {
+                alert("Please fill in all the required fields.");
+                return;
+            }
+
+            // Save to LocalStorage so Admin and Moderator can see it
+            let db = JSON.parse(localStorage.getItem('dsa_p')) || [];
+            db.push({ name: name, org: org, email: email, checked: false });
+            localStorage.setItem('dsa_p', JSON.stringify(db));
+
+            // Hide form, show ID card
+            document.getElementById('regSection').style.display = 'none';
+            document.getElementById('idSection').style.display = 'block';
+            
+            // Update displayed text
+            document.getElementById('dspName').innerText = name.toUpperCase();
+            document.getElementById('dspOrg').innerText = org.toUpperCase();
+
+            // Draw QR Code onto the Canvas
+            QRCode.toCanvas(document.getElementById('qrCanvas'), email, { 
+                width: 200, 
+                margin: 2,
+                color: { dark: '#020617', light: '#ffffff' }
+            });
+        }
+
+        // 2. Handle the PDF Download Process (Now with QR Code embedded!)
+        function generateTacticalPDF() {
+            try {
+                // Initialize jsPDF
+                const jsPDF = window.jspdf.jsPDF; 
+                const doc = new jsPDF();
+                
+                // Get the user's details
+                const name = document.getElementById('dspName').innerText;
+                const org = document.getElementById('dspOrg').innerText;
+
+                // Grab the QR Code Image directly from the Canvas!
+                const qrCanvas = document.getElementById('qrCanvas');
+                const qrImageData = qrCanvas.toDataURL("image/png");
+
+                // --- PDF DESIGN START ---
+                
+                // Top Navy Header Bar
+                doc.setFillColor(8, 20, 42); 
+                doc.rect(0, 0, 210, 35, 'F');
+                
+                // Forum Title
+                doc.setTextColor(197, 160, 89); // Gold color
+                doc.setFontSize(22);
+                doc.setFont("helvetica", "bold");
+                doc.text("FORUM DSA 2026", 105, 20, { align: "center" });
+                
+                // Subtitle
+                doc.setTextColor(255, 255, 255);
+                doc.setFontSize(10);
+                doc.setFont("helvetica", "normal");
+                doc.text("AI & Cyber Security as the Vanguard of Digital Defence", 105, 28, { align: "center" });
+
+                // --- ATTENDEE DATA SECTION ---
+                doc.setTextColor(0, 0, 0);
+                doc.setFontSize(14);
+                doc.setFont("helvetica", "bold");
+                doc.text("OFFICIAL ACCESS AUTHORIZATION", 20, 50);
+                
+                doc.setFontSize(11);
+                doc.setFont("helvetica", "normal");
+                doc.text(`Attendee Name : ${name}`, 20, 65);
+                doc.text(`Organization  : ${org}`, 20, 75);
+                doc.text(`Date          : 23 April 2026 (Thursday)`, 20, 85);
+                doc.text(`Venue         : Ballroom 2, Aras 3, MITEC`, 20, 95);
+
+                // --- INJECT THE QR CODE IMAGE ---
+                // Add Image syntax: addImage(imageData, format, X, Y, width, height)
+                // Placed nicely on the right side of the document.
+                doc.addImage(qrImageData, 'PNG', 145, 55, 45, 45);
+
+                // Divider Line
+                doc.setDrawColor(200, 200, 200);
+                doc.line(20, 105, 190, 105);
+
+                // --- SCHEDULE SECTION ---
+                doc.setFontSize(14);
+                doc.setFont("helvetica", "bold");
+                doc.text("EVENT SCHEDULE", 20, 120);
+                
+                doc.setFontSize(11);
+                doc.setFont("helvetica", "normal");
+                doc.text("09:30 am - Arrival & Registration", 25, 130);
+                doc.text("10:00 am - Opening Address by Naib Canselor UPNM", 25, 140);
+                doc.text("10:10 am - Keynote Address: Menteri Pendidikan Tinggi", 25, 150);
+                doc.text("10:25 am - Keynote Address: Menteri Pertahanan", 25, 160);
+                doc.text("10:50 am - Strategic Forum Panel Commences", 25, 170);
+                doc.text("12:30 pm - End of Session & Networking", 25, 180);
+
+                // --- FOOTER SECTION ---
+                doc.setFontSize(9);
+                doc.setTextColor(120, 120, 120);
+                doc.text("Organized by Fakulti Sains dan Teknologi Pertahanan (FSTP), UPNM", 105, 280, { align: "center" });
+
+                // --- TRIGGER DOWNLOAD ---
+                const safeName = name.replace(/\s+/g, '_');
+                doc.save(`DSA2026_Entry_Pass_${safeName}.pdf`);
+                
+            } catch (error) {
+                console.error("PDF Error: ", error);
+                alert("PDF Generation Failed. Please check your internet connection.");
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DSA 2026 | Command Center</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Tactical Dashboard Specific Styles */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-box {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 800;
+            font-family: 'JetBrains Mono', monospace;
+            margin-bottom: 5px;
+        }
+        .stat-label {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        
+        /* Table Styling */
+        .table-container {
+            max-height: 400px;
+            overflow-y: auto;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.2);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        th {
+            background: rgba(15, 23, 42, 0.9);
+            color: var(--accent);
+            padding: 12px;
+            text-align: left;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+        }
+        td {
+            padding: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            color: #f8fafc;
+        }
+        tr:hover td {
+            background: rgba(6, 182, 212, 0.1);
+        }
+
+        /* Tactical Badges */
+        .badge {
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 1px;
+        }
+        .badge.verified { background: rgba(16, 185, 129, 0.2); color: var(--success); border: 1px solid var(--success); }
+        .badge.pending { background: rgba(239, 68, 68, 0.2); color: var(--danger); border: 1px solid var(--danger); }
+
+        /* Action Buttons */
+        .action-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container animate-up" style="max-width: 800px;">
+        
+        <div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+            <button onclick="exitToHub()" style="background:none; border:none; color:var(--accent); cursor:pointer; font-family:'JetBrains Mono'; font-size:0.8rem; padding:0;">← EXIT TO HUB</button>
+            <div id="liveIndicator" style="font-family:'JetBrains Mono'; font-size:0.7rem; color: #64748b;">● SYSTEM STANDBY</div>
+        </div>
+
+        <div class="glass-panel" id="loginPanel" style="max-width: 500px; margin: 0 auto; border-left: 4px solid #a855f7;">
+            <h2 style="margin-top:0; color: white;">COMMAND <span style="color:#a855f7;">OVERRIDE</span></h2>
+            <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 25px;">Input administrative credentials to access live personnel data.</p>
+            
+            <span class="label-tech" style="color: #a855f7;">Admin ID</span>
+            <input id="adminUser" type="text" placeholder="Username">
+            
+            <span class="label-tech" style="color: #a855f7;">Passcode</span>
+            <input id="adminPass" type="password" placeholder="Password">
+            
+            <div id="errorMsg" style="color: var(--danger); font-family: 'JetBrains Mono'; font-size: 0.8rem; margin-bottom: 15px; display: none;">
+                [!] CLEARANCE DENIED: INVALID CREDENTIALS
+            </div>
+
+            <button class="btn-primary" onclick="verifyAdmin()" style="background: #a855f7; box-shadow: 0 0 15px rgba(168, 85, 247, 0.3); border:none;">
+                Access Mainframe
+            </button>
+        </div>
+
+        <div id="adminPanel" style="display: none;">
+            
+            <div class="glass-panel" style="margin-bottom: 20px;">
+                <div style="display:flex; justify-content: space-between; align-items:center; margin-bottom: 20px;">
+                    <h2 style="margin:0; display:flex; align-items:center; gap: 10px;">
+                        📊 <span style="color:white;">LIVE PERSONNEL</span> <span style="color:var(--accent);">FEED</span>
+                    </h2>
+                    <button onclick="exitToHub()" class="btn-primary" style="width:auto; padding: 8px 15px; background: #1e293b; border: 1px solid var(--border); font-size: 0.8rem;">
+                        TERMINATE SESSION
+                    </button>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-value" id="statTotal" style="color: white;">0</div>
+                        <div class="stat-label">Total Operatives</div>
+                    </div>
+                    <div class="stat-box" style="border-bottom: 3px solid var(--success);">
+                        <div class="stat-value" id="statVerified" style="color: var(--success);">0</div>
+                        <div class="stat-label">Cleared Access</div>
+                    </div>
+                    <div class="stat-box" style="border-bottom: 3px solid var(--danger);">
+                        <div class="stat-value" id="statPending" style="color: var(--danger);">0</div>
+                        <div class="stat-label">Pending / Denied</div>
+                    </div>
+                </div>
+
+                <div class="action-row">
+                    <button onclick="exportToCSV()" class="btn-primary" style="flex: 1; background: rgba(16, 185, 129, 0.1); border: 1px solid var(--success); color: var(--success);">
+                        📥 EXPORT DATA (CSV)
+                    </button>
+                    <button onclick="purgeDatabase()" class="btn-primary" style="flex: 1; background: rgba(239, 68, 68, 0.1); border: 1px solid var(--danger); color: var(--danger);">
+                        ⚠️ PURGE DATABASE
+                    </button>
+                </div>
+
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>CALLSIGN / NAME</th>
+                                <th>AFFILIATION</th>
+                                <th>EMAIL ID</th>
+                                <th>STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="feedList">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CREDENTIALS CONFIGURATION ---
+        const ADMIN_USER = "admin";
+        const ADMIN_PASS = "Jivean@10";
+        
+        let lastDataHash = ""; 
+        let dashboardInterval;
+
+        window.onload = () => {
+            if (sessionStorage.getItem("admin_auth") === "granted") {
+                unlockDashboard();
+            }
+        };
+
+        // --- 2. LOGIN VERIFICATION ---
+        function verifyAdmin() {
+            const u = document.getElementById("adminUser").value.trim().toLowerCase();
+            const p = document.getElementById("adminPass").value;
+
+            if (u === ADMIN_USER && p === ADMIN_PASS) {
+                sessionStorage.setItem("admin_auth", "granted");
+                document.getElementById("errorMsg").style.display = "none";
+                unlockDashboard();
+            } else {
+                document.getElementById("errorMsg").style.display = "block";
+                document.getElementById("adminPass").value = ""; 
+            }
+        }
+
+        function unlockDashboard() {
+            document.getElementById("loginPanel").style.display = "none";
+            document.getElementById("adminPanel").style.display = "block";
+            
+            const indicator = document.getElementById("liveIndicator");
+            indicator.style.color = "var(--success)";
+            indicator.style.animation = "blink 2s infinite";
+            indicator.innerText = "● LIVE UPLINK SECURE";
+
+            updateFeed(); // Initial pull
+            dashboardInterval = setInterval(updateFeed, 2000); // 2-second live refresh
+        }
+
+        // --- 3. CORE DASHBOARD ENGINE ---
+        function updateFeed() {
+            const rawData = localStorage.getItem('dsa_p');
+            const data = JSON.parse(rawData) || [];
+            
+            // Prevent DOM flickering: Only update if database string actually changed
+            if (rawData === lastDataHash) return;
+            lastDataHash = rawData;
+
+            const tbody = document.getElementById('feedList');
+            tbody.innerHTML = "";
+
+            let verifiedCount = 0;
+            let pendingCount = 0;
+
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#64748b; padding: 20px;">[ NO OPERATIVES IN DATABASE ]</td></tr>`;
+            } else {
+                // Reverse the array to show newest registrations at the top
+                const reversedData = [...data].reverse();
+                
+                reversedData.forEach(p => {
+                    if(p.checked) verifiedCount++;
+                    else pendingCount++;
+
+                    const badgeHtml = p.checked 
+                        ? '<span class="badge verified">VERIFIED</span>' 
+                        : '<span class="badge pending">PENDING</span>';
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td style="font-weight:bold;">${p.name.toUpperCase()}</td>
+                            <td style="color:#94a3b8;">${p.org.toUpperCase() || 'UNKNOWN'}</td>
+                            <td style="font-family:'JetBrains Mono'; font-size:0.8rem; color:#64748b;">${p.email}</td>
+                            <td>${badgeHtml}</td>
+                        </tr>
+                    `;
+                });
+            }
+
+            // Update Stats UI
+            document.getElementById('statTotal').innerText = data.length;
+            document.getElementById('statVerified').innerText = verifiedCount;
+            document.getElementById('statPending').innerText = pendingCount;
+        }
+
+        // --- 4. EXPORT TO CSV ---
+        function exportToCSV() {
+            const data = JSON.parse(localStorage.getItem('dsa_p')) || [];
+            if (data.length === 0) {
+                alert("Database is empty. Nothing to export.");
+                return;
+            }
+
+            // Create CSV Headers
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Name,Organization,Email,Status\n";
+
+            // Add Rows
+            data.forEach(p => {
+                const status = p.checked ? "Verified" : "Pending";
+                const row = `"${p.name}","${p.org}","${p.email}","${status}"`;
+                csvContent += row + "\n";
+            });
+
+            // Trigger Download
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "DSA2026_Operative_Manifest.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // --- 5. PURGE DATABASE ---
+        function purgeDatabase() {
+            const confirmation = confirm("CRITICAL WARNING: You are about to permanently delete all registered operatives and their clearance statuses. \n\nAre you absolutely sure?");
+            if (confirmation) {
+                // Second confirmation to prevent misclicks
+                const secondary = prompt("Type 'PURGE' to confirm deletion:");
+                if (secondary === "PURGE") {
+                    localStorage.removeItem('dsa_p');
+                    updateFeed(); // Force refresh to clear screen
+                    alert("Database successfully purged.");
+                } else {
+                    alert("Purge aborted.");
+                }
+            }
+        }
+
+        // --- 6. SAFE EXIT ---
+        function exitToHub() {
+            sessionStorage.removeItem("admin_auth");
+            clearInterval(dashboardInterval);
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>

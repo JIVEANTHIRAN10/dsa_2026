@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DSA 2026 | Digital Defence Hub</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <style>
+        body {
+            background-color: #020617;
+            background-image: 
+                radial-gradient(circle at center, rgba(6, 182, 212, 0.1) 0%, transparent 70%),
+                linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.8)), 
+                url('https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=2070&auto=format&fit=crop');
+            background-size: cover, cover, cover;
+            background-position: center;
+            background-attachment: fixed;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'JetBrains Mono', monospace;
+            overflow: hidden;
+        }
+
+        /* The Terminal Window */
+        .terminal-window {
+            width: 100%;
+            max-width: 800px;
+            background: rgba(2, 6, 23, 0.75);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            border-radius: 4px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8), inset 0 0 20px rgba(6, 182, 212, 0.05);
+            padding: 2px;
+            position: relative;
+        }
+
+        /* Top Bar of the Terminal */
+        .term-header {
+            background: rgba(6, 182, 212, 0.15);
+            border-bottom: 1px solid rgba(6, 182, 212, 0.3);
+            padding: 8px 15px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            color: var(--accent, #06b6d4);
+            letter-spacing: 2px;
+        }
+
+        .term-body {
+            padding: 40px;
+            color: #94a3b8;
+        }
+
+        /* Glitch Title */
+        .term-title {
+            font-size: 2.5rem;
+            color: #fff;
+            margin: 0 0 10px 0;
+            font-weight: bold;
+            letter-spacing: -1px;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+
+        .term-subtitle {
+            color: var(--accent, #06b6d4);
+            font-size: 0.85rem;
+            margin-bottom: 40px;
+            letter-spacing: 4px;
+        }
+
+        /* -------------------------------------
+           THE "ANTI-BUTTON" DATA STREAMS
+           ------------------------------------- */
+        .data-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .data-row {
+            display: flex;
+            align-items: center;
+            padding: 15px 20px;
+            cursor: crosshair; /* Changes cursor to a target */
+            position: relative;
+            transition: all 0.1s linear;
+            border-left: 2px solid transparent;
+        }
+
+        /* The Magic Hover Effect */
+        .data-row:hover {
+            background: var(--accent, #06b6d4);
+            color: #000 !important;
+            border-left: 4px solid #fff;
+            transform: translateX(10px);
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.4);
+        }
+
+        .data-row:hover * {
+            color: #000 !important;
+            text-shadow: none;
+        }
+
+        .row-id {
+            color: #64748b;
+            font-size: 0.75rem;
+            width: 80px;
+            letter-spacing: 1px;
+        }
+
+        .row-bracket {
+            color: var(--accent, #06b6d4);
+            margin: 0 10px;
+            font-weight: bold;
+        }
+
+        .row-name {
+            font-size: 1.2rem;
+            color: #e2e8f0;
+            font-weight: bold;
+            letter-spacing: 2px;
+            width: 250px;
+        }
+
+        .row-dots {
+            flex-grow: 1;
+            overflow: hidden;
+            color: #334155;
+            white-space: nowrap;
+            margin: 0 15px;
+        }
+
+        .row-status {
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+        }
+
+        /* Specific Status Colors */
+        .s-open { color: var(--success, #10b981); }
+        .s-standby { color: var(--danger, #ef4444); }
+        .s-locked { color: #a855f7; }
+
+        /* Executing Protocol Screen (Hidden by default) */
+        #executionScreen {
+            display: none;
+            padding: 60px 20px;
+            text-align: left;
+            font-size: 1.1rem;
+            color: var(--accent, #06b6d4);
+            line-height: 2;
+        }
+
+        .cursor-blink {
+            display: inline-block;
+            width: 10px;
+            height: 1.2rem;
+            background: var(--accent, #06b6d4);
+            animation: blink 1s step-end infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes blink { 50% { opacity: 0; } }
+        
+        /* Mobile adjustment */
+        @media (max-width: 768px) {
+            .row-name { width: auto; font-size: 1rem; }
+            .row-dots { display: none; }
+            .data-row { flex-wrap: wrap; justify-content: space-between; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="terminal-window animate-up">
+        
+        <div class="term-header">
+            <div>DSA_MAINFRAME // ROOT_ACCESS</div>
+            <div id="clock">SYS.TIME: --:--:--</div>
+        </div>
+
+        <div class="term-body" id="mainInterface">
+            <h1 class="term-title">> DSA 2026</h1>
+            <div class="term-subtitle">AI & CYBER SECURITY VANGUARD</div>
+            
+            <p style="margin-bottom: 30px; font-size: 0.85rem;">
+                Connection established. Organizer: FSTP, UPNM.<br>
+                Awaiting operator input. Select routing sequence below:
+            </p>
+
+            <div class="data-list">
+                
+                <div class="data-row" onclick="executeSequence('Audience')">
+                    <span class="row-id">OPT_01</span>
+                    <span class="row-bracket">[</span>
+                    <span class="row-name">AUDIENCE_PORTAL</span>
+                    <span class="row-bracket">]</span>
+                    <span class="row-dots">........................................</span>
+                    <span class="row-status s-open">STATUS: OPEN</span>
+                </div>
+
+                <div class="data-row" onclick="executeSequence('Moderator')">
+                    <span class="row-id">OPT_02</span>
+                    <span class="row-bracket">[</span>
+                    <span class="row-name">PERIMETER_SCAN</span>
+                    <span class="row-bracket">]</span>
+                    <span class="row-dots">........................................</span>
+                    <span class="row-status s-standby">STATUS: STANDBY</span>
+                </div>
+
+                <div class="data-row" onclick="executeSequence('Admin')">
+                    <span class="row-id">OPT_03</span>
+                    <span class="row-bracket">[</span>
+                    <span class="row-name">COMMAND_CENTER</span>
+                    <span class="row-bracket">]</span>
+                    <span class="row-dots">........................................</span>
+                    <span class="row-status s-locked">STATUS: ENCRYPTED</span>
+                </div>
+
+            </div>
+        </div>
+
+        <div id="executionScreen">
+            <div id="log1" style="display:none;">> INITIATING PROTOCOL... <span style="color:#fff;">[OK]</span></div>
+            <div id="log2" style="display:none;">> BYPASSING LOCAL FIREWALL... <span style="color:#fff;">[OK]</span></div>
+            <div id="log3" style="display:none;">> ESTABLISHING SECURE ROUTE... <span style="color:#fff;">[OK]</span></div>
+            <div id="log4" style="display:none; color:#fff;">> TRANSFERRING CLEARANCE <span class="cursor-blink"></span></div>
+        </div>
+
+    </div>
+
+    <script>
+        // Live Clock for the Terminal Header
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('clock').innerText = 
+                `SYS.TIME: ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+        }, 1000);
+
+        // Hacking / Loading Sequence Simulation
+        function executeSequence(role) {
+            // Save the role to memory
+            sessionStorage.setItem("role", role);
+
+            // Hide the menu, show the execution screen
+            document.getElementById('mainInterface').style.display = 'none';
+            const screen = document.getElementById('executionScreen');
+            screen.style.display = 'block';
+
+            // Timed sequence to simulate computer processing before redirecting
+            setTimeout(() => document.getElementById('log1').style.display = 'block', 200);
+            setTimeout(() => document.getElementById('log2').style.display = 'block', 600);
+            setTimeout(() => document.getElementById('log3').style.display = 'block', 1100);
+            setTimeout(() => document.getElementById('log4').style.display = 'block', 1500);
+
+            // Redirect to the actual page after the "hack" is complete
+            setTimeout(() => {
+                window.location.href = role.toLowerCase() + ".html";
+            }, 2000);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DSA 2026 | Secured Scanner</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <script src="https://unpkg.com/html5-qrcode"></script>
+
+    <style>
+        /* Camera HUD Styles */
+        .scanner-container {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 2px solid var(--accent);
+            background: #000;
+            box-shadow: inset 0 0 50px rgba(6, 182, 212, 0.2);
+        }
+        .scanline {
+            position: absolute;
+            width: 100%;
+            height: 3px;
+            background: rgba(6, 182, 212, 0.8);
+            box-shadow: 0 0 15px var(--accent);
+            top: 0; left: 0; z-index: 10;
+            animation: scan 2.5s linear infinite;
+            pointer-events: none;
+        }
+        @keyframes scan {
+            0% { top: 0; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+        .status-box {
+            margin-top: 25px; padding: 20px; text-align: center;
+            font-family: 'JetBrains Mono', monospace; font-weight: 800;
+            font-size: 1.1rem; border-radius: 12px;
+            background: rgba(0, 0, 0, 0.5); border: 1px solid var(--border);
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container animate-up" style="max-width: 600px;">
+        
+        <div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+            <button onclick="exitToHub()" style="background:none; border:none; color:var(--accent); cursor:pointer; font-family:'JetBrains Mono'; font-size:0.8rem; padding:0;">← EXIT TO HUB</button>
+            <div id="liveIndicator" style="font-family:'JetBrains Mono'; font-size:0.7rem; color: #64748b;">● OFFLINE</div>
+        </div>
+
+        <div class="glass-panel" id="loginPanel" style="border-left: 4px solid var(--danger);">
+            <h2 style="margin-top:0; color: white;">RESTRICTED <span style="color:var(--danger);">ACCESS</span></h2>
+            <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 25px;">Enter moderator clearance codes to deploy the tactical scanner.</p>
+            
+            <span class="label-tech" style="color: var(--danger);">Operative ID</span>
+            <input id="modUser" type="text" placeholder="Username">
+            
+            <span class="label-tech" style="color: var(--danger);">Passcode</span>
+            <input id="modPass" type="password" placeholder="Password">
+            
+            <div id="errorMsg" style="color: var(--danger); font-family: 'JetBrains Mono'; font-size: 0.8rem; margin-bottom: 15px; display: none;">
+                [!] ACCESS DENIED: INVALID CREDENTIALS
+            </div>
+
+            <button class="btn-primary" onclick="verifyCredentials()" style="background: var(--danger); box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);">
+                Authenticate Protocol
+            </button>
+        </div>
+
+
+        <div class="glass-panel" id="scannerPanel" style="display: none;">
+            <h2 style="margin-top:0; display:flex; align-items:center; gap: 10px;">
+                📷 <span style="color:white;">PERIMETER</span> <span style="color:var(--accent);">SCANNER</span>
+            </h2>
+            <p style="color: #94a3b8; font-size: 0.85rem; margin-bottom: 20px;">Align the operative's digital token within the frame.</p>
+
+            <div class="scanner-container">
+                <div class="scanline"></div>
+                <div id="reader" style="width: 100%;"></div>
+            </div>
+
+            <div id="statusBox" class="status-box">
+                <span style="color: #94a3b8;">[ INITIALIZING OPTICS... ]</span>
+            </div>
+
+            <button class="btn-primary" style="margin-top:25px; background: #1e293b; border: 1px solid var(--border);" onclick="exitToHub()">
+                Deactivate Scanner
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 1. CREDENTIALS CONFIGURATION ---
+        const SECURE_USER = "moderator";
+        const SECURE_PASS = "Jivean10";
+        
+        let html5QrcodeScanner; 
+
+        // Check if already logged in during this session
+        window.onload = () => {
+            if (sessionStorage.getItem("mod_auth") === "granted") {
+                unlockScannerUI();
+            }
+        };
+
+        // --- 2. LOGIN VERIFICATION ---
+        function verifyCredentials() {
+            const u = document.getElementById("modUser").value.trim().toLowerCase();
+            const p = document.getElementById("modPass").value;
+
+            if (u === SECURE_USER && p === SECURE_PASS) {
+                // Success
+                sessionStorage.setItem("mod_auth", "granted");
+                document.getElementById("errorMsg").style.display = "none";
+                unlockScannerUI();
+            } else {
+                // Failed
+                document.getElementById("errorMsg").style.display = "block";
+                document.getElementById("modPass").value = ""; 
+            }
+        }
+
+        // --- 3. UNLOCK & DEPLOY SCANNER ---
+        function unlockScannerUI() {
+            document.getElementById("loginPanel").style.display = "none";
+            document.getElementById("scannerPanel").style.display = "block";
+            
+            const indicator = document.getElementById("liveIndicator");
+            indicator.style.color = "var(--danger)";
+            indicator.style.animation = "blink 2s infinite";
+            indicator.innerText = "● LIVE CAMERA";
+
+            startTacticalCamera();
+        }
+
+        // --- 4. TACTICAL AUDIO ENGINE ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode); gainNode.connect(audioCtx.destination);
+            
+            if (type === 'success') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+            } else {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.3);
+            }
+            
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        // --- 5. CAMERA & SCANNER LOGIC ---
+        function startTacticalCamera() {
+            html5QrcodeScanner = new Html5Qrcode("reader");
+            let isScanning = true;
+
+            html5QrcodeScanner.start(
+                { facingMode: "environment" },
+                { fps: 15, qrbox: { width: 250, height: 250 } },
+                (decodedText) => {
+                    if (!isScanning) return; 
+                    isScanning = false; 
+
+                    let data = JSON.parse(localStorage.getItem('dsa_p')) || [];
+                    let found = false;
+                    let operativeName = "UNKNOWN";
+
+                    data = data.map(p => {
+                        if(p.email === decodedText) { 
+                            p.checked = true; found = true; operativeName = p.name;
+                        }
+                        return p;
+                    });
+                    localStorage.setItem('dsa_p', JSON.stringify(data));
+
+                    const statusBox = document.getElementById('statusBox');
+                    if (found) {
+                        playTone('success');
+                        statusBox.style.borderColor = "var(--success)";
+                        statusBox.style.boxShadow = "0 0 20px rgba(16, 185, 129, 0.4)";
+                        statusBox.innerHTML = `<span style="color:var(--success)">✔ ACCESS GRANTED</span><br><span style="font-size:0.8rem; color:white;">${operativeName.toUpperCase()}</span>`;
+                    } else {
+                        playTone('denied');
+                        statusBox.style.borderColor = "var(--danger)";
+                        statusBox.style.boxShadow = "0 0 20px rgba(239, 68, 68, 0.4)";
+                        statusBox.innerHTML = `<span style="color:var(--danger)">✖ ACCESS DENIED</span><br><span style="font-size:0.8rem; color:#94a3b8;">UNREGISTERED ID</span>`;
+                    }
+
+                    setTimeout(() => {
+                        isScanning = true;
+                        statusBox.style.borderColor = "var(--border)";
+                        statusBox.style.boxShadow = "none";
+                        statusBox.innerHTML = `<span style="color:var(--accent)">[ READY FOR NEXT SCAN ]</span>`;
+                    }, 2500);
+                },
+                (err) => { /* Ignore frame errors */ }
+            ).then(() => {
+                document.getElementById('statusBox').innerHTML = `<span style="color:var(--accent)">[ SYSTEM READY ]</span>`;
+            }).catch(() => {
+                document.getElementById('statusBox').innerHTML = `<span style="color:var(--danger)">[ CAMERA INITIATION FAILED ]<br><small>Ensure HTTPS and Camera Permissions</small></span>`;
+            });
+        }
+
+        // --- 6. SAFE EXIT (BULLETPROOF FIX) ---
+        function exitToHub() {
+            // Remove authorization so it asks for the password again next time
+            sessionStorage.removeItem("mod_auth");
+
+            const redirectUrl = 'index.html'; // MUST MATCH YOUR HOME FILE EXACTLY
+
+            // Failsafe: Force redirect after 800ms regardless of what the camera is doing
+            const fallbackTimer = setTimeout(() => {
+                window.location.href = redirectUrl;
+            }, 800);
+
+            try {
+                if (html5QrcodeScanner) {
+                    html5QrcodeScanner.stop()
+                        .then(() => {
+                            clearTimeout(fallbackTimer);
+                            window.location.href = redirectUrl;
+                        })
+                        .catch(() => {
+                            clearTimeout(fallbackTimer);
+                            window.location.href = redirectUrl;
+                        });
+                } else {
+                    clearTimeout(fallbackTimer);
+                    window.location.href = redirectUrl;
+                }
+            } catch (err) {
+                clearTimeout(fallbackTimer);
+                window.location.href = redirectUrl;
+            }
+        }
+    </script>
+</body>
+</html>
